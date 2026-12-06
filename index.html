@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>별똥별 피하기</title>
+<style>
+  body { margin:0; background:#0f1226; color:#fff; font-family:sans-serif;
+         display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; }
+  canvas { background:#1a1f3d; border-radius:12px; max-width:100%; touch-action:none; }
+  #info { margin:10px; font-size:18px; }
+  p { color:#aab; font-size:14px; margin:6px; }
+</style>
+</head>
+<body>
+<div id="info">점수: 0 | 최고: 0</div>
+<canvas id="c" width="400" height="500"></canvas>
+<p>← → 방향키(또는 화면 좌우 터치)로 움직여 별똥별을 피하세요. 스페이스/클릭으로 시작!</p>
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d'), info = document.getElementById('info');
+const W = cv.width, H = cv.height;
+let player, rocks, score, best = 0, running = false, keys = {}, touchDir = 0, frame;
+
+function reset() {
+  player = { x: W/2 - 20, y: H - 50, w: 40, h: 20, speed: 6 };
+  rocks = []; score = 0; frame = 0; running = true;
+}
+
+function update() {
+  const dir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0) || touchDir;
+  player.x = Math.max(0, Math.min(W - player.w, player.x + dir * player.speed));
+
+  frame++;
+  const level = 1 + score / 300;
+  if (frame % Math.max(10, Math.floor(40 / level)) === 0) {
+    const r = 8 + Math.random() * 14;
+    rocks.push({ x: Math.random() * (W - r*2) + r, y: -r, r, vy: 2 + Math.random() * 2 * level });
+  }
+  for (const k of rocks) k.y += k.vy;
+  rocks = rocks.filter(k => k.y - k.r < H);
+
+  for (const k of rocks) {
+    const cx = Math.max(player.x, Math.min(k.x, player.x + player.w));
+    const cy = Math.max(player.y, Math.min(k.y, player.y + player.h));
+    if ((k.x-cx)**2 + (k.y-cy)**2 < k.r**2) { running = false; best = Math.max(best, score); }
+  }
+  score++;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#4fd1c5';
+  ctx.fillRect(player.x, player.y, player.w, player.h);
+  ctx.fillStyle = '#f6ad55';
+  for (const k of rocks) { ctx.beginPath(); ctx.arc(k.x, k.y, k.r, 0, Math.PI*2); ctx.fill(); }
+  info.textContent = `점수: ${score} | 최고: ${best}`;
+  if (!running) {
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.fillText(score ? '게임 오버!' : '별똥별 피하기', W/2, H/2 - 10);
+    ctx.font = '16px sans-serif';
+    ctx.fillText('스페이스 또는 클릭으로 시작', W/2, H/2 + 25);
+  }
+}
+
+function loop() { if (running) update(); draw(); requestAnimationFrame(loop); }
+
+addEventListener('keydown', e => { keys[e.key] = true; if (e.code === 'Space') { e.preventDefault(); if (!running) reset(); } });
+addEventListener('keyup', e => keys[e.key] = false);
+cv.addEventListener('pointerdown', e => {
+  if (!running) { reset(); return; }
+  const rect = cv.getBoundingClientRect();
+  touchDir = (e.clientX - rect.left) < rect.width / 2 ? -1 : 1;
+});
+addEventListener('pointerup', () => touchDir = 0);
+
+player = { x: W/2 - 20, y: H - 50, w: 40, h: 20 }; rocks = []; score = 0;
+loop();
+</script>
+</body>
+</html>
